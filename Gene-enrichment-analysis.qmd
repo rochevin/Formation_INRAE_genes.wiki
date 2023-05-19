@@ -8,6 +8,8 @@ editor: source
 ## Librairies
 
 ```{r}
+#| warning: false
+#| message: false
 require(tidyverse)
 require(readxl)
 require(clusterProfiler)
@@ -18,14 +20,17 @@ require(BiocHubsShiny)
 require(biomaRt)
 require(ensembldb)
 require(rbioapi)
+require(enrichplot)
+require(pathview)
+require(patchwork)
 ```
-
 
 ## Pre-processing
 
 ### BioMart
 
-### Check 
+### Check datasets availables
+
 ```{r}
 require(biomaRt)
 listMarts()
@@ -36,14 +41,11 @@ mart <- biomaRt::useMart(biomart="ENSEMBL_MART_ENSEMBL")
 listEnsembl(mart=mart)
 ```
 
-Check datasets availables 
-
 ```{r}
 ensembl <- useEnsembl(biomart = "genes")
-listDatasets(ensembl)
+listDatasets(ensembl) %>% head()
 ensembl <- useDataset(dataset = "sscrofa_gene_ensembl", mart = ensembl)
 ```
-
 
 If the dataset is known in advance:
 
@@ -63,27 +65,22 @@ It has four main arguments:
 -   `values`: a vector of values for the filters. In case multple filters are in use, the values argument requires a list of values where each position in the list corresponds to the position of the filters in the filters argument (see examples below).
 -   `mart`: is an object of class Mart, which is created by the `useEnsembl()` function.
 
-
 ### Retrieve attributes and filters to query `ensembl`:
-
 
 ```{r}
 filters = listFilters(ensembl)
-filters
+filters %>% head()
 attributes = listAttributes(ensembl)
-attributes
+attributes %>% head()
 ```
 
-
 ### Build my own background genes
-
 
 We can load the dataset we have :
 
 ```{r}
 background.genes <- readxl::read_xlsx("data_rna/bgd.xlsm")
 ```
-
 
 Or use the database directly to fetch the genes :
 
@@ -92,9 +89,7 @@ background.genes.2 <- getBM(attributes = c("ensembl_gene_id","ensembl_transcript
       mart = ensembl)
 ```
 
-
 Or using AnnotationHub
-
 
 ## AnnotationHub
 
@@ -133,7 +128,6 @@ ens.db
 background.genes.3 <- transcripts(ens.db)
 ```
 
-
 ## Load datasets
 
 ```{r}
@@ -161,7 +155,7 @@ data_clusters <- datafiles[str_detect(files_prefix,"cluster")] %>% bind_rows(.id
 
 ```
 
-We also need to load the whole dataset 
+We also need to load the whole dataset
 
 ```{r}
 full_dataset <- read_tsv("data_rna/FC_for__all_transcript_filtred.csv")
@@ -169,16 +163,13 @@ full_dataset <- read_tsv("data_rna/FC_for__all_transcript_filtred.csv")
 
 ```
 
-
 ## `clusterProfiler`
-
 
 We will take only one dataset but feel free to take the one you want:
 
 ```{r}
 de_genes <- gestation_data_reduced
 ```
-
 
 And then we will build the `orgDB` object using annotationHub
 
@@ -206,7 +197,6 @@ de_genes <- de_genes %>% left_join(conv1,by=c("gene_id"="GENEID")) %>%
 
 ```
 
-
 ### Gene classification based on GO distribution at a specific level
 
 ```{r}
@@ -224,13 +214,11 @@ ggo
 ggo %>% as_tibble()
 ```
 
-
 ### GO over-representation analysis
 
 ```{r}
 bg.unique.ENTREZ <- select(ens.db, keys=background.genes$transcript_id,columns=c("TXID","ENTREZID"),keytype = "TXID") %>% drop_na() %>% pull(ENTREZID) %>% unique() %>% as.character()
 ```
-
 
 The clusterProfiler package implements `enrichGO()` for gene ontology over-representation test.
 
@@ -250,7 +238,6 @@ ego <- enrichGO(gene          = de_genes$ENTREZID,
 
 ego %>% as_tibble()
 ```
-
 
 What happen if we use a different background gene list:
 
@@ -278,9 +265,15 @@ ego %>% as_tibble()
 
 ```
 
+### Drop specific GO terms or level
 
-### And  `gseGO()` for Gene Set Enrichment Analysis
+The `enrichGO()` function tests the whole GO corpus and enriched result may contains very general terms. With `dropGO()` function, user can remove specific GO terms or GO level from results obtained from `enrichGO()`.
 
+### Test GO at sepcific level
+
+The `enrichGO()` doesn't contain parameter to restrict the test at specific GO level. Instead, we provide a function, `gofilter()`, to restrict the result at specific GO level.
+
+### And `gseGO()` for Gene Set Enrichment Analysis
 
 First, we create the geneList and convert the IDs:
 
@@ -296,7 +289,6 @@ geneList.genotype <- full_dataset %>% dplyr::filter(!is.na(ENTREZID)) %>%
   dplyr::select(ENTREZID,log2FC_genotype) %>% arrange(desc(log2FC_genotype))%>% deframe()
 
 ```
-
 
 ```{r}
 #| message: false
@@ -314,7 +306,7 @@ gsego %>% as_tibble()
 
 ```
 
-### Of course Gene IDs may be hard to understand
+### Of course Gene IDs may be hard to understands
 
 ```{r}
 #| message: false
@@ -325,9 +317,7 @@ setReadable(gsego, OrgDb = org.db, keyType="ENTREZID") %>% as_tibble() %>% pull(
 
 ```
 
-
 ### using `enricher`
-
 
 #### ORA
 
@@ -341,8 +331,6 @@ TERM2GENE <- go_list %>% dplyr::select(go_id,ensembl_transcript_id)
 TERM2NAME <- go_list %>% dplyr::select(go_id,name_1006)
 enricher(de_genes$transcript_id, TERM2GENE = TERM2GENE,TERM2NAME=TERM2NAME,universe = background.genes$transcript_id) %>% as_tibble()
 ```
-
-
 
 #### GSEA
 
@@ -359,10 +347,7 @@ GSEA(geneList.gestation.ensembl, TERM2GENE = TERM2GENE,TERM2NAME=TERM2NAME,
 
 ```
 
-
-
 ### Enrichment test for KEGG
-
 
 ### And then use `enrichKEGG()`
 
@@ -390,9 +375,7 @@ mkk <- enrichMKEGG(gene = de_genes$ENTREZID,
 mkk %>% as_tibble()
 ```
 
-
 ### GSEA for KEGG
-
 
 ### And then use `gseKEGG()`
 
@@ -407,3 +390,29 @@ kk2 <- gseKEGG(geneList     = geneList.gestation,
 kk2 %>% as_tibble()
 ```
 
+## Vizualisation of `clusterProfiler`
+
+### Dotplot
+
+```{r}
+dotplot(ego,showCategory=10)
+```
+
+### KEGG: Visualise a pathway in a browser
+
+```{r,eval=F}
+browseKEGG(kk2, 'ssc04141')
+```
+
+### KEGG: Visualise a pathway as a file using `pathview`
+
+```{r,eval=F}
+library(pathview)
+
+pathview(gene.data = geneList.gestation, 
+         pathway.id = "ssc04141", 
+         species = "ssc", 
+         limit = list(gene=2, cpd=1))
+```
+
+![](ssc04141.pathview.png){fig-align="center"}
