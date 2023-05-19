@@ -1,0 +1,680 @@
+---
+format: gfm
+editor: source
+---
+
+
+# Gene Enrichment Analysis with `ClusterProfiler`
+
+## Librairies
+
+
+```{r}
+#| warning: false
+#| message: false
+require(tidyverse)
+require(readxl)
+require(clusterProfiler)
+require(ReactomePA)
+require(DOSE)
+require(AnnotationHub)
+require(BiocHubsShiny)
+require(biomaRt)
+require(ensembldb)
+require(rbioapi)
+require(enrichplot)
+require(pathview)
+require(patchwork)
+```
+
+
+## Pre-processing
+
+### BioMart
+
+### Check datasets availables
+
+
+```{r}
+require(biomaRt)
+listMarts()
+```
+
+```{r}
+mart <- biomaRt::useMart(biomart="ENSEMBL_MART_ENSEMBL")
+listEnsembl(mart=mart)
+```
+
+```{r}
+ensembl <- useEnsembl(biomart = "genes")
+listDatasets(ensembl) %>% head()
+ensembl <- useDataset(dataset = "sscrofa_gene_ensembl", mart = ensembl)
+```
+
+
+If the dataset is known in advance:
+
+
+```{r}
+
+ensembl <- useEnsembl(biomart = "genes", dataset = "sscrofa_gene_ensembl")
+```
+
+
+### Query in `biomaRt`
+
+The `getBM()` function is the primary query function in biomaRt.
+
+It has four main arguments:
+
+-   `attributes`: is a vector of attributes that one wants to retrieve (= the output of the query).
+-   `filters`: is a vector of filters that one wil use as input to the query.
+-   `values`: a vector of values for the filters. In case multple filters are in use, the values argument requires a list of values where each position in the list corresponds to the position of the filters in the filters argument (see examples below).
+-   `mart`: is an object of class Mart, which is created by the `useEnsembl()` function.
+
+### Retrieve attributes and filters to query `ensembl`:
+
+
+```{r}
+filters = listFilters(ensembl)
+filters %>% head()
+attributes = listAttributes(ensembl)
+attributes %>% head()
+```
+
+
+### Build my own background genes
+
+We can load the dataset we have :
+
+
+```{r}
+background.genes <- readxl::read_xlsx("data_rna/bgd.xlsm")
+```
+
+
+Or use the database directly to fetch the genes :
+
+
+```{r}
+background.genes.2 <- getBM(attributes = c("ensembl_gene_id","ensembl_transcript_id","hgnc_symbol"),
+      mart = ensembl)
+```
+
+
+Or using AnnotationHub
+
+## AnnotationHub
+
+### Get proper annotation for `AnnotationHub` using `BiocHubsShiny`:
+
+The `BiocHubsShiny` package allows users to visually explore the `AnnotationHub` and `ExperimentHub` resources via shiny. It provides a tabular display of the available resources with the ability to filter and search through the column fields.[^1]
+
+[^1]: From `BiocHubsShiny` vignette : https://bioconductor.org/packages/release/bioc/vignettes/BiocHubsShiny/inst/doc/BiocHubsShiny.html
+
+
+```{r,eval=FALSE,echo=T}
+BiocHubsShiny::BiocHubsShiny()
+```
+
+
+## AnnotationHub
+
+Paste the code from `BiocHubsShiny` and get the `EnsemblDB` object
+
+
+```{r}
+## Make sure BiocManager is installed
+if (!require('BiocManager', quietly = TRUE))
+    install.packages('BiocManager')
+
+## Make sure AnnotationHub is installed
+if (!require("AnnotationHub", quietly = TRUE))
+    BiocManager::install("AnnotationHub")
+
+## Use this code to download the resource
+library("AnnotationHub")
+
+hub <- AnnotationHub()
+ens.db <- hub[['AH109459']]
+ens.db
+```
+
+```{r}
+background.genes.3 <- transcripts(ens.db)
+```
+
+
+## Load datasets
+
+
+```{r}
+files_names <- list.files("data_rna",pattern="xlsx",full.names = T)
+files_prefix <- str_remove(basename(files_names),".xlsx")
+datafiles <- files_names %>% map(read_xlsx) %>% 
+  setNames(files_prefix)
+
+
+#  comparaison entre l’expression  à 90 jours de gestation et 110 jours de gestation
+
+gestation_data_reduced <- datafiles[["differential_transcript_for_gestation_model_FC_0.6"]]
+gestation_data_full <- datafiles[["differential_transcript_for_gestation_model_FC"]]
+
+
+# comparaison entre 2 races porcines : la race Large White et la race Meishan.
+
+genotype_data_reduced <- datafiles[["DEG_for_mother_genotype_model_endometrium_FC_0.6"]]
+genotype_data_full <- datafiles[["DEG_for_mother_genotype_model_endometrium_FC"]]
+
+## 4 fichiers issus de transcrits en interaction avec les 2 facteurs et regroupés en cluster d’expression avec la fonction degPatterns
+
+data_clusters <- datafiles[str_detect(files_prefix,"cluster")] %>% bind_rows(.id="Clusters") %>%
+  mutate(Clusters = str_extract(Clusters,"cluster[0-9]+"))
+
+```
+
+
+We also need to load the whole dataset
+
+
+```{r}
+full_dataset <- read_tsv("data_rna/FC_for__all_transcript_filtred.csv")
+
+
+```
+
+
+## `clusterProfiler`
+
+We will take only one dataset but feel free to take the one you want:
+
+
+```{r}
+de_genes <- gestation_data_reduced
+```
+
+
+And then we will build the `orgDB` object using annotationHub
+
+
+```{r}
+hub <- AnnotationHub()
+
+## Select rows in the table
+org.db <- hub[['AH111577']]
+org.db
+```
+
+
+No `ENSEMBL` ids for this species ????
+
+
+```{r}
+keytypes(org.db)
+```
+
+
+SO let's convert:
+
+
+```{r}
+conv1 <- select(ens.db, keys=de_genes$gene_id,columns=c("GENEID","ENTREZID"),keytype = "GENEID")
+
+de_genes <- de_genes %>% left_join(conv1,by=c("gene_id"="GENEID")) %>% 
+  mutate(ENTREZID = as.character(ENTREZID))
+
+```
+
+
+### Gene classification based on GO distribution at a specific level
+
+
+```{r}
+#| message: false
+#| warning: false
+
+ggo <- groupGO(gene     = de_genes$ENTREZID,
+               OrgDb        = org.db,
+               ont          = "BP",
+               keyType = "ENTREZID",
+               level    = 3,
+               readable = TRUE)
+ggo
+
+ggo %>% as_tibble()
+```
+
+
+### GO over-representation analysis
+
+
+```{r}
+bg.unique.ENTREZ <- select(ens.db, keys=background.genes$transcript_id,columns=c("TXID","ENTREZID"),keytype = "TXID") %>% drop_na() %>% pull(ENTREZID) %>% unique() %>% as.character()
+```
+
+
+The clusterProfiler package implements `enrichGO()` for gene ontology over-representation test.
+
+
+```{r}
+#| message: false
+#| warning: false
+
+ego <- enrichGO(gene          = de_genes$ENTREZID,
+                universe      = bg.unique.ENTREZ,
+                OrgDb         = org.db,
+                keyType = "ENTREZID",
+                ont           = "BP",
+                pAdjustMethod = "BH",
+                pvalueCutoff  = 1,
+                qvalueCutoff  = 1,
+                readable      = TRUE)
+
+ego %>% as_tibble()
+```
+
+
+What happen if we use a different background gene list:
+
+
+```{r}
+conv2 <- select(ens.db, keys=full_dataset$transcript_id,columns=c("TXID","ENTREZID"),keytype = "TXID")
+
+full_dataset <- full_dataset %>% left_join(conv2,by=c("transcript_id"="TXID")) %>% 
+  mutate(ENTREZID = as.character(ENTREZID))
+
+
+
+other.bg.unique <- full_dataset %>% drop_na() %>% pull(ENTREZID) %>% unique() 
+
+ego <- enrichGO(gene          = de_genes$ENTREZID,
+                universe      = other.bg.unique,
+                OrgDb         = org.db,
+                keyType = "ENTREZID",
+                ont           = "BP",
+                pAdjustMethod = "BH",
+                pvalueCutoff  = 1,
+                qvalueCutoff  = 1,
+                readable      = TRUE)
+
+ego %>% as_tibble()
+
+```
+
+
+### Drop specific GO terms or level
+
+The `enrichGO()` function tests the whole GO corpus and enriched result may contains very general terms. With `dropGO()` function, user can remove specific GO terms or GO level from results obtained from `enrichGO()`.
+
+### Test GO at sepcific level
+
+The `enrichGO()` doesn't contain parameter to restrict the test at specific GO level. Instead, we provide a function, `gofilter()`, to restrict the result at specific GO level.
+
+### And `gseGO()` for Gene Set Enrichment Analysis
+
+First, we create the geneList and convert the IDs:
+
+
+```{r}
+#| message: false
+#| warning: false
+
+geneList.gestation <- full_dataset %>% dplyr::filter(!is.na(ENTREZID)) %>% 
+  dplyr::select(ENTREZID,log2FC_gestation) %>% arrange(desc(log2FC_gestation))%>% deframe()
+
+
+geneList.genotype <- full_dataset %>% dplyr::filter(!is.na(ENTREZID)) %>% 
+  dplyr::select(ENTREZID,log2FC_genotype) %>% arrange(desc(log2FC_genotype))%>% deframe()
+
+```
+
+```{r}
+#| message: false
+#| warning: false
+
+gsego <- gseGO(geneList     = geneList.gestation,
+             OrgDb        = org.db,
+             ont          = "BP",
+             keyType = "ENTREZID",
+             pvalueCutoff = 0.05,
+             verbose      = FALSE)
+
+
+gsego %>% as_tibble()
+
+```
+
+
+### Of course Gene IDs may be hard to understands
+
+
+```{r}
+#| message: false
+#| warning: false
+
+setReadable(gsego, OrgDb = org.db, keyType="ENTREZID") %>% as_tibble() %>% pull(core_enrichment)
+
+
+```
+
+
+### using `enricher`
+
+#### ORA
+
+
+```{r}
+
+go_list <- getBM(attributes=c("ensembl_transcript_id","go_id","name_1006"),
+                 mart=ensembl, 
+                 uniqueRows = FALSE)
+
+TERM2GENE <- go_list %>% dplyr::select(go_id,ensembl_transcript_id)
+TERM2NAME <- go_list %>% dplyr::select(go_id,name_1006)
+enricher(de_genes$transcript_id, TERM2GENE = TERM2GENE,TERM2NAME=TERM2NAME,universe = background.genes$transcript_id) %>% as_tibble()
+```
+
+
+#### GSEA
+
+
+```{r}
+geneList.gestation.ensembl <- full_dataset  %>% 
+  dplyr::select(transcript_id,log2FC_gestation) %>% arrange(desc(log2FC_gestation))%>% deframe()
+
+
+geneList.genotype.ensembl <- full_dataset %>% 
+  dplyr::select(transcript_id,log2FC_genotype) %>% arrange(desc(log2FC_genotype))%>% deframe()
+
+GSEA(geneList.gestation.ensembl, TERM2GENE = TERM2GENE,TERM2NAME=TERM2NAME,
+             verbose      = FALSE) %>% as_tibble()
+
+```
+
+
+### Enrichment test for KEGG
+
+### And then use `enrichKEGG()`
+
+
+```{r}
+#| message: false
+#| warning: false
+
+
+kk <- enrichKEGG(gene         = de_genes$ENTREZID,
+                 organism     = 'ssc',
+                   pvalueCutoff = 1,
+                   qvalueCutoff = 1)
+
+kk %>% as_tibble()
+```
+
+
+### Or with `enrichMKEGG()` for Modules
+
+
+```{r}
+mkk <- enrichMKEGG(gene = de_genes$ENTREZID,
+                   organism = 'ssc',
+                   pvalueCutoff = 1,
+                   qvalueCutoff = 1)
+
+mkk %>% as_tibble()
+```
+
+
+### GSEA for KEGG
+
+### And then use `gseKEGG()`
+
+
+```{r}
+#| message: false
+#| warning: false
+kk2 <- gseKEGG(geneList     = geneList.gestation,
+               organism     = 'ssc',
+               pvalueCutoff = 1,
+               verbose      = FALSE)
+
+kk2 %>% as_tibble()
+```
+
+
+## Vizualisation of `clusterProfiler`
+
+### Dotplot
+
+
+```{r}
+p.dotplot <- dotplot(ego,
+        x = "GeneRatio",
+        color="p.adjust",
+        showCategory=10)
+print(p.dotplot)
+```
+
+
+### Gene-Concept Network
+
+
+```{r}
+y <- setReadable(ego, OrgDb = org.db, keyType="ENTREZID")
+p1 <- cnetplot(y, foldChange=geneList.gestation, 
+        showCategory = 3,
+        color_category='firebrick', 
+        color_gene='steelblue')
+print(p1)
+```
+
+
+
+### UpSet plots
+
+
+```{r}
+#| warning: false
+#| message: false
+
+p.up <- upsetplot(ego)
+print(p.up)
+
+p.gsup <- upsetplot(gsego)
+print(p.gsup)
+
+```
+
+
+
+### Heatmaps
+
+
+```{r}
+p2 <- heatplot(y, foldChange=geneList.gestation, showCategory=5)
+print(p2)
+```
+
+
+
+### Enrichment Map
+
+
+```{r}
+#| echo: false
+#| warning: false
+#| message: false
+
+ego <- pairwise_termsim(ego)
+emapplot(ego, showCategory = 10)
+```
+
+
+
+### Tree plot
+
+
+```{r}
+#| echo: false
+#| warning: false
+#| message: false
+
+treeplot(ego)
+```
+
+
+### KEGG: Visualise a pathway in a browser
+
+
+```{r,eval=F}
+browseKEGG(kk2, 'ssc04141')
+```
+
+
+### KEGG: Visualise a pathway as a file using `pathview`
+
+
+```{r,eval=F}
+library(pathview)
+
+pathview(gene.data = geneList.gestation, 
+         pathway.id = "ssc04141", 
+         species = "ssc", 
+         limit = list(gene=2, cpd=1))
+```
+
+
+![](ssc04141.pathview.png){fig-align="center"}
+
+
+### Customization
+
+Plots obtained are `ggplot2` objects so we can add layer and informations :
+
+
+```{r}
+#| message: false
+#| warning: false
+p.dotplot +
+  geom_segment(aes(x=0,xend=GeneRatio,y=Description,yend=Description),linetype="dashed",linewidth=0.5) +
+  ggtitle("ORA for GO Biological Process using clusterProfiler") +
+  scale_color_viridis_c()
+```
+
+
+We can also take the table directly and make our own plot:
+
+
+```{r}
+#| warning: false
+
+y <- arrange(gsego, abs(NES)) %>% 
+        mutate(signES = sign(NES)) %>% 
+        group_by(signES) %>% 
+        dplyr::slice(1:20)
+
+
+y %>% as_tibble() %>% ggplot(aes(NES, fct_reorder(Description, NES), fill=qvalue), showCategory=10) + 
+    geom_col(orientation='y') + 
+    scale_fill_continuous(low='red', high='blue', guide=guide_colorbar(reverse=TRUE)) + 
+    theme_minimal() + ylab(NULL)
+```
+
+
+## Multiples dataset testing with `clusterProfiler`
+
+
+```{r}
+
+
+conv_clusters <- select(ens.db, keys=data_clusters$transcript_id,columns=c("TXID","ENTREZID"),keytype = "TXID")
+
+data_clusters.conv <- data_clusters %>% left_join(conv_clusters,by=c("transcript_id"="TXID")) %>% 
+  mutate(ENTREZID = as.character(ENTREZID))
+
+
+formula_res <- compareCluster(ENTREZID~Clusters, data=data_clusters.conv,
+                fun="enrichGO",
+                universe      = bg.unique.ENTREZ,
+                OrgDb         = org.db,
+                keyType = "ENTREZID",
+                ont           = "BP",
+                pAdjustMethod = "BH",
+                pvalueCutoff  = 1,
+                qvalueCutoff  = 1,
+                readable      = TRUE)
+
+
+dotplot(formula_res)
+```
+
+
+## Some examples with `rbioapi`
+
+### Using STRING
+
+STRING let you perform two types of enrichments.
+
+#### We need to map proteins first
+
+
+```{r}
+proteins <- de_genes %>% dplyr::filter(gene_biotype=="protein_coding") %>% pull(gene_name_combine_biomart)
+proteins_mapped <- rba_string_map_ids(ids = proteins,
+                                      species = 9823)
+
+proteins_mapped %>% as_tibble()
+
+```
+
+
+## Some examples with `rbioapi`
+
+### Using STRING
+
+#### Functional enrichment
+
+Currently, STRING supports Gene Ontology, KEGG pathways, UniProt Keywords, PubMed publications, Pfam domains, InterPro domains, and SMART domains. (source).
+
+
+```{r}
+enriched <- rba_string_enrichment(ids = proteins_mapped$stringId,
+                                  species = 9823 )
+enriched %>% names()
+
+enriched
+
+```
+
+
+## Some examples with `rbioapi`
+
+### Using STRING
+
+#### Get functional annotations
+
+As you have seen above, STRING maps the proteins to multiple annotation sources. You can obtain any annotation associated with your proteins without performing enrichment analysis and retrieving just the significant portion.
+
+
+```{r}
+
+annotations <- rba_string_annotations(ids = "9823.ENSSSCP00000022740",
+                                     species = 9823)
+
+annotations$InterPro
+
+```
+
+
+## Some examples with `rbioapi`
+
+### Using STRING
+
+#### Protein-protein interaction enrichment
+
+Even without incorporating annotation data, STRING can calculate if your proteins are functionally related. Briefly, STRING accomplishes this by comparing the interactions’ distribution in your protein-set to the interactions’ distribution in the proteome.
+
+
+```{r}
+rba_string_enrichment_ppi(ids = proteins_mapped$stringId,
+                          species = 9823)
+```

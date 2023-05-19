@@ -395,7 +395,68 @@ kk2 %>% as_tibble()
 ### Dotplot
 
 ```{r}
-dotplot(ego,showCategory=10)
+p.dotplot <- dotplot(ego,
+        x = "GeneRatio",
+        color="p.adjust",
+        showCategory=10)
+print(p.dotplot)
+```
+
+### Gene-Concept Network
+
+```{r}
+y <- setReadable(ego, OrgDb = org.db, keyType="ENTREZID")
+p1 <- cnetplot(y, foldChange=geneList.gestation, 
+        showCategory = 3,
+        color_category='firebrick', 
+        color_gene='steelblue')
+print(p1)
+```
+
+
+### UpSet plots
+
+```{r}
+#| warning: false
+#| message: false
+
+p.up <- upsetplot(ego)
+print(p.up)
+
+p.gsup <- upsetplot(gsego)
+print(p.gsup)
+
+```
+
+
+### Heatmaps
+
+```{r}
+p2 <- heatplot(y, foldChange=geneList.gestation, showCategory=5)
+print(p2)
+```
+
+
+### Enrichment Map
+
+```{r}
+#| echo: false
+#| warning: false
+#| message: false
+
+ego <- pairwise_termsim(ego)
+emapplot(ego, showCategory = 10)
+```
+
+
+### Tree plot
+
+```{r}
+#| echo: false
+#| warning: false
+#| message: false
+
+treeplot(ego)
 ```
 
 ### KEGG: Visualise a pathway in a browser
@@ -416,3 +477,124 @@ pathview(gene.data = geneList.gestation,
 ```
 
 ![](ssc04141.pathview.png){fig-align="center"}
+
+
+### Customization
+
+Plots obtained are `ggplot2` objects so we can add layer and informations :
+
+```{r}
+#| message: false
+#| warning: false
+p.dotplot +
+  geom_segment(aes(x=0,xend=GeneRatio,y=Description,yend=Description),linetype="dashed",linewidth=0.5) +
+  ggtitle("ORA for GO Biological Process using clusterProfiler") +
+  scale_color_viridis_c()
+```
+
+We can also take the table directly and make our own plot:
+
+```{r}
+#| warning: false
+
+y <- arrange(gsego, abs(NES)) %>% 
+        mutate(signES = sign(NES)) %>% 
+        group_by(signES) %>% 
+        dplyr::slice(1:20)
+
+
+y %>% as_tibble() %>% ggplot(aes(NES, fct_reorder(Description, NES), fill=qvalue), showCategory=10) + 
+    geom_col(orientation='y') + 
+    scale_fill_continuous(low='red', high='blue', guide=guide_colorbar(reverse=TRUE)) + 
+    theme_minimal() + ylab(NULL)
+```
+
+## Multiples dataset testing with `clusterProfiler`
+
+```{r}
+
+
+conv_clusters <- select(ens.db, keys=data_clusters$transcript_id,columns=c("TXID","ENTREZID"),keytype = "TXID")
+
+data_clusters.conv <- data_clusters %>% left_join(conv_clusters,by=c("transcript_id"="TXID")) %>% 
+  mutate(ENTREZID = as.character(ENTREZID))
+
+
+formula_res <- compareCluster(ENTREZID~Clusters, data=data_clusters.conv,
+                fun="enrichGO",
+                universe      = bg.unique.ENTREZ,
+                OrgDb         = org.db,
+                keyType = "ENTREZID",
+                ont           = "BP",
+                pAdjustMethod = "BH",
+                pvalueCutoff  = 1,
+                qvalueCutoff  = 1,
+                readable      = TRUE)
+
+
+dotplot(formula_res)
+```
+
+## Some examples with `rbioapi`
+
+### Using STRING
+
+STRING let you perform two types of enrichments.
+
+#### We need to map proteins first
+
+```{r}
+proteins <- de_genes %>% dplyr::filter(gene_biotype=="protein_coding") %>% pull(gene_name_combine_biomart)
+proteins_mapped <- rba_string_map_ids(ids = proteins,
+                                      species = 9823)
+
+proteins_mapped %>% as_tibble()
+
+```
+
+## Some examples with `rbioapi`
+
+### Using STRING
+
+#### Functional enrichment
+
+Currently, STRING supports Gene Ontology, KEGG pathways, UniProt Keywords, PubMed publications, Pfam domains, InterPro domains, and SMART domains. (source).
+
+```{r}
+enriched <- rba_string_enrichment(ids = proteins_mapped$stringId,
+                                  species = 9823 )
+enriched %>% names()
+
+enriched
+
+```
+
+## Some examples with `rbioapi`
+
+### Using STRING
+
+#### Get functional annotations
+
+As you have seen above, STRING maps the proteins to multiple annotation sources. You can obtain any annotation associated with your proteins without performing enrichment analysis and retrieving just the significant portion.
+
+```{r}
+
+annotations <- rba_string_annotations(ids = "9823.ENSSSCP00000022740",
+                                     species = 9823)
+
+annotations$InterPro
+
+```
+
+## Some examples with `rbioapi`
+
+### Using STRING
+
+#### Protein-protein interaction enrichment
+
+Even without incorporating annotation data, STRING can calculate if your proteins are functionally related. Briefly, STRING accomplishes this by comparing the interactions’ distribution in your protein-set to the interactions’ distribution in the proteome.
+
+```{r}
+rba_string_enrichment_ppi(ids = proteins_mapped$stringId,
+                          species = 9823)
+```
