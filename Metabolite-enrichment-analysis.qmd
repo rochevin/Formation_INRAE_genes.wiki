@@ -1,0 +1,256 @@
+---
+title: "Metabolite-enrichment-analysis"
+format: gfm
+editor: source
+---
+
+# Metabolite Enrichment Analysis with `ClusterProfiler`
+
+## Librairies
+
+```{r}
+#| warning: false
+#| message: false
+library(clusterProfiler)
+library(tidyverse)
+library(FELLA)
+library(KEGGREST)
+library(splitstackshape)
+```
+
+## Load datasets
+
+### Input metabolites
+```{r}
+# Pre-filtered metabolite inputs
+geno.mother.raw = read.table("data_metab/ML_add_geno_mother11_05_2023.csv", sep = ";", header = T)
+gestation.raw = read.table("data_metab/ML_add_gestation_stage_11_05_2023.csv", sep = ";", header = T)
+head(geno.mother.raw)
+# Annotation database
+annot.db = read.table("data_metab/ASICS_annotationID_2022_02.csv", sep = "\t", header = T)
+```
+
+### Background set
+```{r}
+# Background set = all measurable metabolites
+background_unfiltered = read.table("data_metab/metabolites_present_endometre.csv", sep = ";", header = T)
+tail(background_unfiltered)
+background = read.table("data_metab/metabolites_present_endometre.csv", sep = ";", header = T) %>% 
+  filter(!if_any(PubChem, is.na))  # filter out rows that contain NA in column PubChem
+tail(background)
+```
+
+```{r}
+# Join by metabolite names to get all fold changes with the ID columns (ChEBI, KEGG..)
+all.fc.file = read.table("data_metab/log2_FC_endometrium_metabolites_present.csv", sep = ";", header = T) 
+head(all.fc.file)
+
+all.fc = read.table("data_metab/log2_FC_endometrium_metabolites_present.csv", sep = ";", header = T) %>% 
+  left_join(., background %>% select(names_asics, KEGG), 
+            by = c("metabolites" = "names_asics")) %>% 
+  rename("gestation" = fc_D110vsD90, "geno.mother" = fc_LWvsMS)
+head(all.fc)
+```
+## Pathway sets
+
+### KEGG
+```{r}
+# Pig KEGG pathways
+pig.pathways = keggList("pathway", "ssc") %>% 
+  enframe() %>% 
+  mutate(name = str_remove(name,"^ssc"), 
+         value = str_remove(value, " \\- Sus scrofa \\(pig\\)")) 
+head(pig.pathways)
+
+# Compounds per pathways
+pathway.compounds = keggLink("cpd", "pathway") %>% 
+  enframe() %>% 
+  mutate(name = str_remove(name,"^path:map"), 
+         value = str_remove(value, "^cpd:"))
+
+# Join the pathways we want to use with the compounds, filter out non metabolic pathways
+kegg.pathways = pig.pathways %>% 
+  left_join(., pathway.compounds, by = "name") %>% 
+  filter(str_starts(name, "01|00"), 
+         name != "01100")
+head(kegg.pathways)
+```
+
+Other organisms, and a table to convert IDs:
+```{r}
+# Human KEGG pathways
+human.pathways = keggList("pathway", "hsa") %>% 
+  enframe() %>% 
+  mutate(name = str_remove(name,"^hsa"), 
+         value = str_remove(value, " \\- Homo sapiens \\(human\\)"))
+
+# All KEGG pathways
+all.pathways = keggList("pathway") %>% 
+  enframe() %>% 
+  mutate(name = str_remove(name,"^map"))
+
+# We can also use the KEGG API to extract the ChEBI IDs for compounds
+chebi.to.kegg = keggConv("cpd", "chebi") %>% 
+  enframe() %>% 
+  mutate(name = str_remove(name,"^chebi:"), 
+         value = str_remove(value, "^cpd:")) %>%
+  rename("ChEBI" = "name", "KEGG" = "value") %>% 
+  unique()
+head(chebi.to.kegg)
+```
+
+### Reactome
+Reactome pathways can be downloaded [here](https://reactome.org/download-data), in `Physical Entity (PE) Identifier mapping files` \> `ChEBI to pathways`.
+
+```{r, warning=FALSE}
+# Create colnames
+reactome.colnames = c("ChEBI", "RID", "URL", "PathwayName", "EvidenceCode", "Species")
+
+# Lowest level pathways
+reactome.pathways = read.table("data_metab/ChEBI2Reactome_Pathway.txt", sep = "\t",comment.char = "", quote="", col.names = reactome.colnames) %>% 
+  filter(Species == "Sus scrofa") %>% # Filter only pig pathways
+  select(ChEBI, PathwayName)%>% # Select relevant columns
+  relocate(PathwayName) %>% # Reorder
+  mutate(ChEBI = as.character(ChEBI)) %>% # Fix ChEBI IDs being read as numbers
+  left_join(., chebi.to.kegg, by = "ChEBI") %>% # Join with ChEBI to KEGG df to get KEGG IDs
+  select(-ChEBI) %>% # Remove ChEBI column
+  na.omit()
+head(reactome.pathways)
+# All level pathways
+reactome.all.pathways = read.table("data_metab/ChEBI2Reactome_All_Levels.txt", sep = "\t",comment.char = "", quote="", col.names = reactome.colnames) %>% 
+  filter(Species == "Sus scrofa") %>% # Filter only pig pathways
+  select(ChEBI, PathwayName)%>% # Select relevant columns
+  relocate(PathwayName) %>% # Reorder
+  mutate(ChEBI = as.character(ChEBI)) %>% # Fix ChEBI IDs being read as numbers
+  left_join(., chebi.to.kegg, by = "ChEBI") %>% # Join with ChEBI to KEGG df to get KEGG IDs
+  select(-ChEBI) %>% # Remove ChEBI column
+  na.omit()
+```
+
+### Metabolic network
+```{r, warning=FALSE}
+# Metabolites have network-specific IDs, this is a mapped ID to KEGG and ChEBI table
+metab.network.ids = read.table("data_metab/metabolite_ids.tsv", sep = "\t", header = T, quote = "")
+# The original file contains nan instead of NA, so replace them:
+metab.network.ids$kegg[metab.network.ids$kegg == "nan"] = NA
+metab.network.ids$chebi[metab.network.ids$chebi == "nan"] = NA
+
+# Create a filter to filter out irrelevant pathways (specific to flux simulation)
+metab.network.filter = c("Artificial reactions", "Isolated", "Miscellaneous", "Pool reactions", "Exchange/demand reactions", "Transport reactions")
+
+# Read in the pathway data, map to KEGG and ChEBI, and filter
+metab.network.pathways = read.table("data_metab/metabolite_pathways.tsv", sep = "\t", header = T) %>% 
+  unique() %>%
+  left_join(., metab.network.ids, by = "metabolite") %>% 
+  filter(!(subsystem %in% metab.network.filter))
+head(metab.network.pathways)
+```
+
+### CPDB
+The database can be downloaded from <http://cpdb.molgen.mpg.de/>: 
+> "Biological pathways (as defined by source databases) with their metabolites identified with KEGG / ChEBI / Pubchem-compound accession numbers"
+
+```{r, warning=FALSE}
+cpdb = read.table("data_metab/CPDB_pathways_metabolites.tab", sep = "\t", comment.char = "", header = T) %>%
+  cSplit("metabolites", ",",direction = "long") %>% 
+  unique() %>% 
+  mutate(metabolites = str_remove(metabolites, "^kegg:"),
+         pathway = str_remove(pathway, " - Homo sapiens \\(human\\)$"))
+head(cpdb)
+```
+
+## `clusterProfiler`
+
+### ORA
+```{r}
+ora.geno.mother.kegg = enricher(geno.mother.raw$KEGG , TERM2GENE = kegg.pathways %>% select(-name))
+```
+#### Using a background set
+```{r}
+# Using the background set
+ora.geno.mother.kegg = enricher(geno.mother.raw$KEGG , TERM2GENE = kegg.pathways %>% select(-name),
+                                universe = background %>% pull(KEGG))
+```
+
+#### Different pathway database
+```{r}
+ora.geno.mother.metnet = enricher(geno.mother.raw$KEGG , TERM2GENE = metab.network.pathways %>% 
+                                    select(subsystem, kegg) %>% na.omit(), 
+                                  universe = annot.db %>% pull(KEGG))
+```
+
+```{r}
+ora.gestation.reactome = enricher(gestation.raw$KEGG , TERM2GENE = reactome.pathways)
+```
+
+#### Different input metabolites
+```{r}
+gestation.filtered = all.fc %>% select(-geno.mother) %>%
+  filter(abs(gestation) > 1)
+ora.gestation.filtered.kegg = enricher(gestation.filtered$KEGG , TERM2GENE = kegg.pathways %>% select(-name))
+```
+
+#### Changing `minGSSize`
+```{r}
+ora.gestation.filtered.kegg = enricher(geno.mother.raw$KEGG , 
+                                       TERM2GENE = kegg.pathways %>% select(-name), 
+                                       minGSSize = 3, 
+                                       universe = annot.db %>% pull(KEGG))
+```
+
+#### Changing p-value cutoff
+```{r}
+ora.gestation.filtered.kegg = enricher(geno.mother.raw$KEGG , 
+                                       TERM2GENE = kegg.pathways %>% select(-name), 
+                                       minGSSize = 3, 
+                                       universe =  annot.db %>% pull(KEGG), pvalueCutoff = 0.05)
+```
+
+#### Splitting up and down regulated
+```{r}
+geno.mother.raw.up = geno.mother.raw %>% filter(log2FC_mg > 0)
+geno.mother.raw.down = geno.mother.raw %>% filter(log2FC_mg < 0)
+```
+
+```{r}
+ora.geno.mother.kegg.up = enricher(geno.mother.raw.up$KEGG , TERM2GENE = kegg.pathways %>% select(-name),
+                                universe = annot.db %>% pull(KEGG), pvalueCutoff = 0.2, minGSSize = 3)
+```
+
+```{r}
+ora.geno.mother.kegg.down = enricher(geno.mother.raw.down$KEGG , TERM2GENE = kegg.pathways %>% select(-name),
+                                universe = annot.db %>% pull(KEGG), pvalueCutoff = 0.1, minGSSize = 3)
+```
+
+### GSEA
+
+#### Input data
+Raw fold changes:
+```{r}
+gsea.input.gestation = all.fc %>% 
+  arrange(desc(gestation)) %>% 
+  na.omit() %>%
+  pull(gestation,KEGG) 
+
+gsea.gestation.kegg = GSEA(gsea.input.gestation, 
+                           TERM2GENE = kegg.pathways %>% select(-name),
+                           minGSSize = 3, pvalueCutoff = 1,
+                           pAdjustMethod = "none")
+tibble(gsea.gestation.kegg@result)
+```
+Absolute fold changes:
+```{r}
+gsea.input.gestation = all.fc %>%
+  mutate(gestation = abs(gestation)) %>% 
+  arrange(desc(gestation)) %>% 
+  na.omit() %>%
+  pull(gestation,KEGG) 
+```
+
+#### Different pathway set
+```{r}
+gsea.gestation.network = GSEA(gsea.input.gestation, 
+                      TERM2GENE = metab.network.pathways %>% select(subsystem, kegg) %>% na.omit(),
+                      minGSSize = 3, pvalueCutoff = 0.1, pAdjustMethod = "none")
+tibble(gsea.gestation.network@result)
+```
