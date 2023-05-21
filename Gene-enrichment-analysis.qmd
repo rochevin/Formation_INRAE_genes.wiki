@@ -16,6 +16,8 @@ require(clusterProfiler)
 require(ReactomePA)
 require(DOSE)
 require(AnnotationHub)
+require(MeSHDbi)
+require(meshes)
 require(BiocHubsShiny)
 require(biomaRt)
 require(ensembldb)
@@ -389,6 +391,21 @@ kk2 <- gseKEGG(geneList     = geneList.gestation,
 
 kk2 %>% as_tibble()
 ```
+
+
+### Enrichment test for `MeSH`
+
+```{r}
+
+ah <- AnnotationHub()
+hsa <- query(ah, c("MeSHDb", "Sus Scrofa"))
+file_hsa <- hsa[[1]]
+db <- MeSHDbi::MeSHDb(file_hsa)
+
+emesh <- enrichMeSH(de_genes$ENTREZID, MeSHDb = db, database='gene2pubmed', category = 'C')
+emesh %>% as_tibble()
+```
+
 
 ## Vizualisation of `clusterProfiler`
 

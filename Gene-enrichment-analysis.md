@@ -10,6 +10,8 @@ require(clusterProfiler)
 require(ReactomePA)
 require(DOSE)
 require(AnnotationHub)
+require(MeSHDbi)
+require(meshes)
 require(BiocHubsShiny)
 require(biomaRt)
 require(ensembldb)
@@ -146,7 +148,10 @@ Or using AnnotationHub
 The `BiocHubsShiny` package allows users to visually explore the
 `AnnotationHub` and `ExperimentHub` resources via shiny. It provides a
 tabular display of the available resources with the ability to filter
-and search through the column fields.[^1]
+and search through the column fields.
+
+See `BiocHubsShiny` vignette :
+https://bioconductor.org/packages/release/bioc/vignettes/BiocHubsShiny/inst/doc/BiocHubsShiny.html
 
 ``` r
 BiocHubsShiny::BiocHubsShiny()
@@ -464,19 +469,19 @@ gsego %>% as_tibble()
     # A tibble: 13 × 11
        ID         Description setSize enrichmentScore   NES  pvalue p.adjust  qvalue
        <chr>      <chr>         <int>           <dbl> <dbl>   <dbl>    <dbl>   <dbl>
-     1 GO:0006396 RNA proces…     310           0.415  1.70 1.24e-7 0.000354 3.37e-4
-     2 GO:0045184 establishm…     368           0.392  1.61 5.39e-7 0.000770 7.33e-4
-     3 GO:0015031 protein tr…     347           0.391  1.60 8.09e-7 0.000771 7.33e-4
-     4 GO:0006397 mRNA proce…     144           0.493  1.87 3.54e-6 0.00253  2.41e-3
-     5 GO:0046907 intracellu…     388           0.360  1.49 9.36e-6 0.00535  5.09e-3
-     6 GO:0008380 RNA splici…     134           0.487  1.82 2.26e-5 0.0105   1.00e-2
-     7 GO:0006886 intracellu…     217           0.414  1.65 2.57e-5 0.0105   1.00e-2
-     8 GO:0006368 transcript…      20           0.803  2.10 5.64e-5 0.0201   1.92e-2
-     9 GO:0071705 nitrogen c…     451           0.327  1.39 1.05e-4 0.0334   3.18e-2
-    10 GO:0097190 apoptotic …     140           0.437  1.65 1.44e-4 0.0410   3.91e-2
-    11 GO:0022613 ribonucleo…     149           0.440  1.67 1.87e-4 0.0417   3.97e-2
-    12 GO:0051649 establishm…     484           0.320  1.39 1.73e-4 0.0417   3.97e-2
-    13 GO:0016310 phosphoryl…     500           0.311  1.36 1.89e-4 0.0417   3.97e-2
+     1 GO:0006396 RNA proces…     310           0.415  1.71 6.13e-7 0.000987 9.38e-4
+     2 GO:0015031 protein tr…     347           0.391  1.62 7.30e-7 0.000987 9.38e-4
+     3 GO:0045184 establishm…     368           0.392  1.60 1.04e-6 0.000987 9.38e-4
+     4 GO:0006397 mRNA proce…     144           0.493  1.91 4.34e-6 0.00310  2.95e-3
+     5 GO:0008380 RNA splici…     134           0.487  1.86 2.36e-5 0.0113   1.07e-2
+     6 GO:0046907 intracellu…     388           0.360  1.49 2.01e-5 0.0113   1.07e-2
+     7 GO:0006368 transcript…      20           0.803  2.14 3.41e-5 0.0139   1.32e-2
+     8 GO:0006886 intracellu…     217           0.414  1.67 4.43e-5 0.0158   1.50e-2
+     9 GO:0006354 DNA-templa…      23           0.749  2.10 7.05e-5 0.0224   2.13e-2
+    10 GO:0035966 response t…      31           0.675  2.03 1.36e-4 0.0377   3.59e-2
+    11 GO:0022613 ribonucleo…     149           0.440  1.71 1.45e-4 0.0377   3.59e-2
+    12 GO:0071705 nitrogen c…     451           0.327  1.38 1.95e-4 0.0464   4.41e-2
+    13 GO:0051649 establishm…     484           0.320  1.37 2.13e-4 0.0468   4.45e-2
     # ℹ 3 more variables: rank <dbl>, leading_edge <chr>, core_enrichment <chr>
 
 ### Of course Gene IDs may be hard to understands
@@ -485,19 +490,19 @@ gsego %>% as_tibble()
 setReadable(gsego, OrgDb = org.db, keyType="ENTREZID") %>% as_tibble() %>% pull(core_enrichment)
 ```
 
-     [1] "U2SURP/RCL1/RBFOX2/ESRP1/USP39/PNN/TRMT10A/CSTF2/DNAJC24/GPAT2/LEO1/LUC7L/RBM3/MBNL3/NSA2/ADAT1/BUD31/NUDT21/AFF2/PTBP3/PRPF19/AFF2/RPS7/RPRD1B/MBNL1/TSN/NHP2/POP4/TPRKB/TPRKB/AHCYL1/TRIT1/APOBEC1/WDR83/SON/THOC7/WTAP/LOC102162486/LSM2/POP7/DYRK1A/SLC38A2/RBM41/NPM3/RBM42/SNRPC/HSD17B10/RBFOX2/TRIT1/FTSJ1/SUGP2/PIK3R1/TXNL4A/USP39/THOC7/PQBP1/RBMX/PPIL3/FAM172A/MBNL1/SART3/RBM39/DDX52/RPL35/CMTR1/TPRKB/AHCYL1/TRMT10A/RPUSD3/LOC100519675/RPL35A/RBM25/RBFOX2/MBNL1/LOC100518848/RPS21/RPL26/RPUSD3/RPL35/RPS25/ESRP1/PRPF39/MRM1/HNRNPF/SNRPE/SNRNP27/MTFMT/LOC100524391/RPS6/FMR1/RRP36/RPL27/RBM26/DIMT1/TSNAX/SNRPE/SCAF11/INTS3/PRKRA/YJU2B/CDC40/SART3/RBM17/TSEN2/BMP4"                                                                                                                                                                                                                                                                                                                                                                                                                            
-     [2] "SNX27/ZDHHC23/AP1B1/APPL1/PEX14/EMC9/STXBP1/VPS16/HPS4/GOSR2/VPS36/STX17/CALCRL/VIPAS39/SNX16/BBC3/PORCN/AP4S1/RAB34/BIRC5/LOC100511343/SIRT4/NUP93/IL-6/IL6/MLPH/APOD/RAB20/SNX27/VPS16/ADAM9/TNPO3/TVP23B/SEC61A2/APOD/MYO6/DUOXA2/SCAMP2/RUFY1/SELENBP1/MYO6/CCN3/LOC100511343/KCNJ11/SNX2/INSIG1/EDNRB/RAB3C/SNX27/KCNB1/APOD/SNX9/RAB3B/RAB11A/RAB3B/CD74/SCAMP2/CD36/PPARG/COPA/SEC61A2/VPS53/ADRA2A/CD36/NUP93/LEP/KTN1/PPARG/STX16/NOS2/NOS2"                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    
-     [3] "SNX27/ZDHHC23/AP1B1/APPL1/PEX14/STXBP1/VPS16/HPS4/GOSR2/VPS36/STX17/CALCRL/VIPAS39/SNX16/BBC3/PORCN/AP4S1/RAB34/BIRC5/LOC100511343/SIRT4/NUP93/IL-6/IL6/MLPH/APOD/RAB20/SNX27/VPS16/ADAM9/TNPO3/TVP23B/SEC61A2/APOD/MYO6/DUOXA2/SCAMP2/RUFY1/SELENBP1/MYO6/CCN3/LOC100511343/KCNJ11/SNX2/INSIG1/EDNRB/RAB3C/SNX27/KCNB1/APOD/SNX9/RAB3B/RAB11A/RAB3B/CD74/SCAMP2/CD36/PPARG/COPA/SEC61A2/VPS53/ADRA2A/CD36/NUP93/LEP/KTN1/PPARG/STX16/NOS2/NOS2"                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         
-     [4] "RBFOX2/USP39/PNN/CSTF2/LEO1/LUC7L/RBM3/MBNL3/BUD31/NUDT21/PTBP3/PRPF19/RPRD1B/AHCYL1/APOBEC1/WDR83/SON/THOC7/WTAP/LOC102162486/LSM2/DYRK1A/RBM41/RBM42/SNRPC/RBFOX2/SUGP2/TXNL4A/USP39/THOC7/PQBP1/RBMX/FAM172A/RBM39/CMTR1/AHCYL1/RBM25/RBFOX2/PRPF39/SNRPE/SNRNP27/FMR1/RBM26/SNRPE/SCAF11/YJU2B/CDC40/RBM17/ZBTB7A/WTAP/THOC7/AHCYL1/SUGP2/METTL3/RBM5/PAN2/RBM5/CSTF2/LSM5/LOC102162486/ZRANB2/NOVA2/SF3B6/TRA2B/YJU2B/BUD31/CPSF3/RBM4/LSM1/PAPOLA/DDX39B/SON/STRAP/CSTF2/RBM5/SNRPD2/RBM41/RBM14/USP39/PPIL1/SRSF7/SNRPF/SF3B2/PRPF3/C1H9orf78/SMN1/TENT2"                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         
-     [5] "SLC25A31/RAMP1/RAMP1/HSPA1L/VPS26A/AGK/FGF9/SEC22C/TMED6/SRPRA/AGK/RAB11FIP4/VIPAS39/ARL4D/PKIG/ZFAND2A/TICAM2/SNX32/HDAC6/SEC23A/STX7/STX19/AP4E1/KIF16B/TRIM23/NUP153/RAB9A/LMAN2/RAE1/SNX5/TMEM41B/INPP5K/HTATIP2/RAB9A/MYRIP/BICD1/CHMP3/OAZ3/CEP120/YIPF5/AP2B1/HHEX/AHCYL1/TRIM23/TRAPPC2/ERGIC3/RILPL1/NXT2/SRP19/BBS5/SLC1A1/PTPN11/CHMP5/APPL1/GOSR1/CHMP4C/STRADB/AP2B1/STX7/TMEM87A/TIMM22/TAMALIN/SLC25A4/NUP153/FAF2/RANBP1/YIPF6/AP3S2/DMTN/AP1S2/DMTN/HTATIP2/DENND2A/TMED1/SNX32/HSPA9/TXNIP/IFT74/CHMP2B/SNX10/SAR1B/CHTOP/SRP54/RINT1/PIK3R1/IPO8/PEX6/PREB/ZDHHC7/CDKN1B/SSR3/STX2/IPO8/HDAC6/CEP120/GOLGA7/STX6/RAB9A/AKIRIN2/PEX2/LOC100157391/IFT25/GOLGA7/NXT1/TRIM23/AHCYL1/STRADB/VPS29/RAB18/DERL3/CHCHD4/SCARB2/BICD1/TOMM40/HDAC6/SLC25A4"                                                                                                                                                                                                                                                                                                                                                   
-     [6] "RBFOX2/ESRP1/USP39/PNN/LUC7L/RBM3/MBNL3/BUD31/AFF2/PTBP3/PRPF19/AFF2/MBNL1/WDR83/SON/WTAP/LOC102162486/LSM2/DYRK1A/SLC38A2/RBM41/RBM42/SNRPC/RBFOX2/SUGP2/PIK3R1/TXNL4A/USP39/PQBP1/RBMX/PPIL3/FAM172A/MBNL1/RBM39/RBM25/RBFOX2/MBNL1/ESRP1/PRPF39/HNRNPF/SNRPE/SNRNP27/FMR1/SNRPE/SCAF11/YJU2B/CDC40/RBM17/TSEN2/ZBTB8OS/ZBTB7A/MBNL1/WTAP/SUGP2/METTL3/RBM5/RBM5/LSM5/LOC102162486/ZRANB2/ESRP1/NOVA2/CLK1/SF3B6/TRA2B/YJU2B/BUD31/RBM4/DDX39B/SON/STRAP/TMBIM6/RBM5/SNRPD2/CLK4/RBM41/RBM14/USP39/PPIL1/SRSF7/SNRPF/SF3B2/PRPF3/C1H9orf78"                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            
-     [7] "RAMP1/RAMP1/HSPA1L/VPS26A/AGK/FGF9/TMED6/SRPRA/AGK/VIPAS39/ARL4D/PKIG/ZFAND2A/TICAM2/HDAC6/SEC23A/STX7/STX19/AP4E1/TRIM23/SNX5/INPP5K/MYRIP/OAZ3/AP2B1/AHCYL1/TRIM23/RILPL1/NXT2/SRP19/SLC1A1/PTPN11/APPL1/STRADB/AP2B1/STX7/TIMM22/TAMALIN/FAF2/AP3S2/DMTN/AP1S2/DMTN/TMED1/HSPA9/TXNIP/SNX10/SAR1B/SRP54/PIK3R1/IPO8/PEX6/PREB/ZDHHC7/SSR3/STX2/IPO8/HDAC6/GOLGA7/STX6/AKIRIN2/PEX2/LOC100157391/GOLGA7/NXT1/TRIM23/AHCYL1/STRADB/RAB18/DERL3/CHCHD4/SCARB2/TOMM40/HDAC6"                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              
-     [8] "ZMYND11/SKIC8/ELOA/LEO1"                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 
-     [9] "SSTR1/SNX27/ZDHHC23/AP1B1/APPL1/PEX14/SFXN2/SLC44A1/STXBP1/VPS16/HPS4/GOSR2/VPS36/STX17/CALCRL/VIPAS39/SNX16/BBC3/PORCN/LRRC8D/AP4S1/KCNJ10/RAB34/BIRC5/LOC100511343/SIRT4/NUP93/RHCE/IL-6/IL6/SFXN2/MLPH/UPK3A/APOD/RAB20/SLC25A44/SNX27/VPS16/SFXN4/ADAM9/SLC1A5/ABCB9/HNRNPA2B1/SLC6A6/TNPO3/TVP23B/SEC61A2/APOD/MYO6/DUOXA2/SCAMP2/RUFY1/SELENBP1/RHBG/SYT13/SYT17/MYO6/CCN3/SYT17/LOC100511343/RHCG/KCNJ11/SNX2/INSIG1/SLC7A2/EDNRB/SLC22A3/RAB3C/SNX27/KCNB1/SLC5A8/APOD/SNX9/RAB3B/SLC7A2/SLC43A2/RAB11A/RAB3B/EIF4A3/SLC6A6/CD74/SCAMP2/IGF2BP2/CD36/SLC28A2/SLC3A2/SLC6A2/SIDT1/PPARG/SLC7A10/COPA/SEC61A2/VPS53/ADRA2A/CD36/NUP93/LEP/KTN1/KIF5C/PPARG/STX16/NOS2/SLC1A3/SLC1A3/SLC1A3/SLC1A3/IGF2BP1/NOS2"                                                                                                                                                                                                                                                                                                                                                                                                    
-    [10] "SLC25A31/MAPK8IP1/ZMYND11/FGG/MCL1/SFRP1/THBS1/FGG/NFE2L2/P2RX7/S100A8/ATF3/TICAM1/RPS7/AR/RFFL/NR4A2/FAS/MAPK8IP1/SENP1/TOPORS/YBX3/CTSC/NR4A2/YBX3/SLC25A4/FAS/DDX3X/NFE2L2/FAM162A/NKX3-1/PLSCR3/PIK3R1/RIPK3/CTSH/MELK/PSMD10/SLC25A4/GGCT/PELI3/ING2/RPL26/SFRP2/BCL10/RFFL/CDKN2D/PARK7/TP53BP2/HYAL2/GSKIP/MDM2/SNAI2/EPHA2/PRKRA/FAM162A/BMP4/CHCHD10/SRPX/PYCARD"                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               
-    [11] "RCL1/USP39/CINP/EIF4H/LUC7L/NSA2/PTGES3/RPS7/NHP2/LOC102162486/PTGES3/LSM2/POP7/DDX3X/NPM3/SNRPC/EBNA1BP2/SNU13/USP39/DDX52/RPL35/RPUSD3/LOC100519675/RPL35A/EIF3M/LOC100518848/RPS21/LOC100739087/RPL26/RPUSD3/RPL35/RPS25/PRPF39/CINP/SNRPE/RPLP0/CINP/PTGES3/RPS6/RRP36/RPL27/DIMT1/SNRPE/SCAF11/NOPCHAP1/NOPCHAP1/MTERF3"                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            
-    [12] "PHETA2/ERGIC2/RAB35/TMEM14A/SCARB2/STX16/AP1G2/ROCK1/P2RY12/FYN/EML4/YIPF5/RAC2/CADPS2/ARF6/PEX19/AP4S1/SYTL1/VPS16/DDX19B/ARL4A/SNX16/SIRT7/ACAA2/RAB9A/DENND10/STX1A/PIP4K2A/SYN1/RGS14/KIF18A/TGFBRAP1/VPS16/NPC2/KIF22/KLHL20/CREB3L2/LAMTOR1/RHOBTB3/AP4S1/RAB9A/RAB9A/P2RX7/STARD4/ERGIC3/SLC66A2/TMEM230/STX16/HIP1R/UCHL1/LAMTOR1/RAB18/STXBP1/RAC2/LMNB1/SPRY1/SLC66A2/SLC25A6/CCNB1/CHTOP/SNX27/SLC66A2/ZDHHC23/RNF139/AP1B1/APPL1/PEX14/STXBP1/VPS16/SPDL1/HPS4/IL13RA2/VPS36/STX17/PLAA/VIPAS39/SNX16/UBXN2B/BBC3/RAP1B/AP4S1/KCNJ10/RAC2/TMEM201/BIRC5/ANKRD54/ZWINT/EML4/MLPH/APOD/MX1/RAB20/SNX27/VPS16/ATP6V1B2/TNPO3/ATP6V1H/LDLR/SEC61A2/APOD/MYO6/CFL1/MYO6/SLC17A7/DENND1C/RAB7B/RAC2/PLEKHF1/SNX2/PLD4/INSIG1/CYSLTR1/MX1/SLC22A3/ACTN4/RAB3C/SNX27/KCNB1/ACTN4/APOD/CLN5/SNX9/PLD1/ERGIC2/FES/SYN1/ATP6V0D2/RAB11A/RAB9A/KLHL20/ABCD3/TMEM201/CYSLTR1/CD74/ATP6V1H/PLEKHF1/KIF16B/SLC6A2/P2RY12/PPARG/COPA/SEC61A2/DNAJC6/VPS53/PLEKHF1/ADRA2A/CD84/DNAJC6/LEP/CITED1/PPARG/STX16"                                                                                                                 
-    [13] "PIKFYVE/PFKM/KSR1/BMX/AKAP3/PRKG1/CDK20/CBL/ANG/CDK16/CDK7/GSK3B/RPS6KA3/CDK7/SEMA4D/ITPK1/HK3/TKFC/MELK/GCK/BMPR1B/IRAK1BP1/PIP4K2A/AKT3/PFKM/RGS14/FOXO1/DGKA/PTK2B/CDC25B/FMR1/HRC/NEDD9/GRK3/CDK7/DAZAP2/MAPK10/SOCS1/PEAK1/TLR2/NRP1/MAK/PRKCD/GRK3/CDC37/PIK3CD/NIBAN1/PI4KB/P2RX7/CHI3L1/PPIA/DSTYK/PDK1/NME4/HGF/ENO4/UCHL1/PTPN4/CBL/ROR2/PGAM1/GDF9/SPRY1/SLK/EIF2AK3/MAP4K4/CDK16/TELO2/AKT1/TAOK3/CCNB1/TRAF2/AKT3/RAD51/KSR1/STOX1/CDK20/BMPR1B/CCNB2/HGF/IL6R/PBK/SOCS5/CHEK1/TAF7/INPP5J/SPRY3/EIF2AK2/PIKFYVE/FCGR1A/FGFR4/KDR/PFKM/KDR/BMP7/IL15/AURKB/MORC3/SPHK1/GK/PTPN6/TP53RK/ARHGEF2/BIRC5/PLPP3/ANKRD54/SEMA4D/RASSF2/GK/RIPK4/MYLK4/ADK/IL6R/ADAM9/CD80/GBA1/SEMA4D/CAMK2N1/PLPP3/MAPK10/MORC3/CHI3L1/MT3/ALDOC/STK26/IL6R/PLK2/SCYL3/PI4KB/NRP1/CDK1/CDK16/PPP1R14C/GK/FN3K/VEGFD/IL7/RPS6KA3/MAPK6/KSR1/NR2F2/AURKB/STK26/IGF1/NEK6/STK26/NTF3/PLK2/PRKCZ/STK26/PIK3CG/CAMK2G/RPS6KA3/MAPK10/CDC25B/KSR1/NTRK3/NTF4/FES/FGF1/MAP2K6/CDC25B/EIF2AK2/NEK2/LIF/ULK3/MKNK1/PLPP3/NEURL1/DUSP10/BMP5/NEK1/JAK2/NEK2/KDR/IP6K3/FBP1/C3/IP6K3/IGF2/ADRA2A/C3/IGF2/IGF2/ACP4/EPHA7/CCNO/LEP/C3/MAP2K6"
+     [1] "U2SURP/RCL1/RBFOX2/ESRP1/USP39/PNN/TRMT10A/CSTF2/DNAJC24/GPAT2/LEO1/LUC7L/RBM3/MBNL3/NSA2/ADAT1/BUD31/NUDT21/AFF2/PTBP3/PRPF19/AFF2/RPS7/RPRD1B/MBNL1/TSN/NHP2/POP4/TPRKB/TPRKB/AHCYL1/TRIT1/APOBEC1/WDR83/SON/THOC7/WTAP/LOC102162486/LSM2/POP7/DYRK1A/SLC38A2/RBM41/NPM3/RBM42/SNRPC/HSD17B10/RBFOX2/TRIT1/FTSJ1/SUGP2/PIK3R1/TXNL4A/USP39/THOC7/PQBP1/RBMX/PPIL3/FAM172A/MBNL1/SART3/RBM39/DDX52/RPL35/CMTR1/TPRKB/AHCYL1/TRMT10A/RPUSD3/LOC100519675/RPL35A/RBM25/RBFOX2/MBNL1/LOC100518848/RPS21/RPL26/RPUSD3/RPL35/RPS25/ESRP1/PRPF39/MRM1/HNRNPF/SNRPE/SNRNP27/MTFMT/LOC100524391/RPS6/FMR1/RRP36/RPL27/RBM26/DIMT1/TSNAX/SNRPE/SCAF11/INTS3/PRKRA/YJU2B/CDC40/SART3/RBM17/TSEN2/BMP4"                                                                                                                                                                                                                                                                                                           
+     [2] "SNX27/ZDHHC23/AP1B1/APPL1/PEX14/STXBP1/VPS16/HPS4/GOSR2/VPS36/STX17/CALCRL/VIPAS39/SNX16/BBC3/PORCN/AP4S1/RAB34/BIRC5/LOC100511343/SIRT4/NUP93/IL-6/IL6/MLPH/APOD/RAB20/SNX27/VPS16/ADAM9/TNPO3/TVP23B/SEC61A2/APOD/MYO6/DUOXA2/SCAMP2/RUFY1/SELENBP1/MYO6/CCN3/LOC100511343/KCNJ11/SNX2/INSIG1/EDNRB/RAB3C/SNX27/KCNB1/APOD/SNX9/RAB3B/RAB11A/RAB3B/CD74/SCAMP2/CD36/PPARG/COPA/SEC61A2/VPS53/ADRA2A/CD36/NUP93/LEP/KTN1/PPARG/STX16/NOS2/NOS2"                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        
+     [3] "SNX27/ZDHHC23/AP1B1/APPL1/PEX14/EMC9/STXBP1/VPS16/HPS4/GOSR2/VPS36/STX17/CALCRL/VIPAS39/SNX16/BBC3/PORCN/AP4S1/RAB34/BIRC5/LOC100511343/SIRT4/NUP93/IL-6/IL6/MLPH/APOD/RAB20/SNX27/VPS16/ADAM9/TNPO3/TVP23B/SEC61A2/APOD/MYO6/DUOXA2/SCAMP2/RUFY1/SELENBP1/MYO6/CCN3/LOC100511343/KCNJ11/SNX2/INSIG1/EDNRB/RAB3C/SNX27/KCNB1/APOD/SNX9/RAB3B/RAB11A/RAB3B/CD74/SCAMP2/CD36/PPARG/COPA/SEC61A2/VPS53/ADRA2A/CD36/NUP93/LEP/KTN1/PPARG/STX16/NOS2/NOS2"                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   
+     [4] "RBFOX2/USP39/PNN/CSTF2/LEO1/LUC7L/RBM3/MBNL3/BUD31/NUDT21/PTBP3/PRPF19/RPRD1B/AHCYL1/APOBEC1/WDR83/SON/THOC7/WTAP/LOC102162486/LSM2/DYRK1A/RBM41/RBM42/SNRPC/RBFOX2/SUGP2/TXNL4A/USP39/THOC7/PQBP1/RBMX/FAM172A/RBM39/CMTR1/AHCYL1/RBM25/RBFOX2/PRPF39/SNRPE/SNRNP27/FMR1/RBM26/SNRPE/SCAF11/YJU2B/CDC40/RBM17/ZBTB7A/WTAP/THOC7/AHCYL1/SUGP2/METTL3/RBM5/PAN2/RBM5/CSTF2/LSM5/LOC102162486/ZRANB2/NOVA2/SF3B6/TRA2B/YJU2B/BUD31/CPSF3/RBM4/LSM1/PAPOLA/DDX39B/SON/STRAP/CSTF2/RBM5/SNRPD2/RBM41/RBM14/USP39/PPIL1/SRSF7/SNRPF/SF3B2/PRPF3/C1H9orf78/SMN1/TENT2"                                                                                                                                                                                                                                                                                                                                                                                                                                        
+     [5] "RBFOX2/ESRP1/USP39/PNN/LUC7L/RBM3/MBNL3/BUD31/AFF2/PTBP3/PRPF19/AFF2/MBNL1/WDR83/SON/WTAP/LOC102162486/LSM2/DYRK1A/SLC38A2/RBM41/RBM42/SNRPC/RBFOX2/SUGP2/PIK3R1/TXNL4A/USP39/PQBP1/RBMX/PPIL3/FAM172A/MBNL1/RBM39/RBM25/RBFOX2/MBNL1/ESRP1/PRPF39/HNRNPF/SNRPE/SNRNP27/FMR1/SNRPE/SCAF11/YJU2B/CDC40/RBM17/TSEN2/ZBTB8OS/ZBTB7A/MBNL1/WTAP/SUGP2/METTL3/RBM5/RBM5/LSM5/LOC102162486/ZRANB2/ESRP1/NOVA2/CLK1/SF3B6/TRA2B/YJU2B/BUD31/RBM4/DDX39B/SON/STRAP/TMBIM6/RBM5/SNRPD2/CLK4/RBM41/RBM14/USP39/PPIL1/SRSF7/SNRPF/SF3B2/PRPF3/C1H9orf78"                                                                                                                                                                                                                                                                                                                                                                                                                                                           
+     [6] "SLC25A31/RAMP1/RAMP1/HSPA1L/VPS26A/AGK/FGF9/SEC22C/TMED6/SRPRA/AGK/RAB11FIP4/VIPAS39/ARL4D/PKIG/ZFAND2A/TICAM2/SNX32/HDAC6/SEC23A/STX7/STX19/AP4E1/KIF16B/TRIM23/NUP153/RAB9A/LMAN2/RAE1/SNX5/TMEM41B/INPP5K/HTATIP2/RAB9A/MYRIP/BICD1/CHMP3/OAZ3/CEP120/YIPF5/AP2B1/HHEX/AHCYL1/TRIM23/TRAPPC2/ERGIC3/RILPL1/NXT2/SRP19/BBS5/SLC1A1/PTPN11/CHMP5/APPL1/GOSR1/CHMP4C/STRADB/AP2B1/STX7/TMEM87A/TIMM22/TAMALIN/SLC25A4/NUP153/FAF2/RANBP1/YIPF6/AP3S2/DMTN/AP1S2/DMTN/HTATIP2/DENND2A/TMED1/SNX32/HSPA9/TXNIP/IFT74/CHMP2B/SNX10/SAR1B/CHTOP/SRP54/RINT1/PIK3R1/IPO8/PEX6/PREB/ZDHHC7/CDKN1B/SSR3/STX2/IPO8/HDAC6/CEP120/GOLGA7/STX6/RAB9A/AKIRIN2/PEX2/LOC100157391/IFT25/GOLGA7/NXT1/TRIM23/AHCYL1/STRADB/VPS29/RAB18/DERL3/CHCHD4/SCARB2/BICD1/TOMM40/HDAC6/SLC25A4"                                                                                                                                                                                                                                  
+     [7] "ZMYND11/SKIC8/ELOA/LEO1"                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                
+     [8] "RAMP1/RAMP1/HSPA1L/VPS26A/AGK/FGF9/TMED6/SRPRA/AGK/VIPAS39/ARL4D/PKIG/ZFAND2A/TICAM2/HDAC6/SEC23A/STX7/STX19/AP4E1/TRIM23/SNX5/INPP5K/MYRIP/OAZ3/AP2B1/AHCYL1/TRIM23/RILPL1/NXT2/SRP19/SLC1A1/PTPN11/APPL1/STRADB/AP2B1/STX7/TIMM22/TAMALIN/FAF2/AP3S2/DMTN/AP1S2/DMTN/TMED1/HSPA9/TXNIP/SNX10/SAR1B/SRP54/PIK3R1/IPO8/PEX6/PREB/ZDHHC7/SSR3/STX2/IPO8/HDAC6/GOLGA7/STX6/AKIRIN2/PEX2/LOC100157391/GOLGA7/NXT1/TRIM23/AHCYL1/STRADB/RAB18/DERL3/CHCHD4/SCARB2/TOMM40/HDAC6"                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             
+     [9] "ZMYND11/SKIC8/ELOA/LEO1"                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                
+    [10] "TMTC4/HSPA1L/NFE2L2/YOD1/HDAC6/STT3B/ATF3/STT3B/DDRGK1/TMTC4/NFE2L2/HSPA9/PIK3R1/HDAC6/AKIRIN2/DERL3/HDAC6"                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             
+    [11] "RCL1/USP39/CINP/EIF4H/LUC7L/NSA2/PTGES3/RPS7/NHP2/LOC102162486/PTGES3/LSM2/POP7/DDX3X/NPM3/SNRPC/EBNA1BP2/SNU13/USP39/DDX52/RPL35/RPUSD3/LOC100519675/RPL35A/EIF3M/LOC100518848/RPS21/LOC100739087/RPL26/RPUSD3/RPL35/RPS25/PRPF39/CINP/SNRPE/RPLP0/CINP/PTGES3/RPS6/RRP36/RPL27/DIMT1/SNRPE/SCAF11/NOPCHAP1/NOPCHAP1/MTERF3"                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           
+    [12] "SSTR1/SNX27/ZDHHC23/AP1B1/APPL1/PEX14/SFXN2/SLC44A1/STXBP1/VPS16/HPS4/GOSR2/VPS36/STX17/CALCRL/VIPAS39/SNX16/BBC3/PORCN/LRRC8D/AP4S1/KCNJ10/RAB34/BIRC5/LOC100511343/SIRT4/NUP93/RHCE/IL-6/IL6/SFXN2/MLPH/UPK3A/APOD/RAB20/SLC25A44/SNX27/VPS16/SFXN4/ADAM9/SLC1A5/ABCB9/HNRNPA2B1/SLC6A6/TNPO3/TVP23B/SEC61A2/APOD/MYO6/DUOXA2/SCAMP2/RUFY1/SELENBP1/RHBG/SYT13/SYT17/MYO6/CCN3/SYT17/LOC100511343/RHCG/KCNJ11/SNX2/INSIG1/SLC7A2/EDNRB/SLC22A3/RAB3C/SNX27/KCNB1/SLC5A8/APOD/SNX9/RAB3B/SLC7A2/SLC43A2/RAB11A/RAB3B/EIF4A3/SLC6A6/CD74/SCAMP2/IGF2BP2/CD36/SLC28A2/SLC3A2/SLC6A2/SIDT1/PPARG/SLC7A10/COPA/SEC61A2/VPS53/ADRA2A/CD36/NUP93/LEP/KTN1/KIF5C/PPARG/STX16/NOS2/SLC1A3/SLC1A3/SLC1A3/SLC1A3/IGF2BP1/NOS2"                                                                                                                                                                                                                                                                                   
+    [13] "PHETA2/ERGIC2/RAB35/TMEM14A/SCARB2/STX16/AP1G2/ROCK1/P2RY12/FYN/EML4/YIPF5/RAC2/CADPS2/ARF6/PEX19/AP4S1/SYTL1/VPS16/DDX19B/ARL4A/SNX16/SIRT7/ACAA2/RAB9A/DENND10/STX1A/PIP4K2A/SYN1/RGS14/KIF18A/TGFBRAP1/VPS16/NPC2/KIF22/KLHL20/CREB3L2/LAMTOR1/RHOBTB3/AP4S1/RAB9A/RAB9A/P2RX7/STARD4/ERGIC3/SLC66A2/TMEM230/STX16/HIP1R/UCHL1/LAMTOR1/RAB18/STXBP1/RAC2/LMNB1/SPRY1/SLC66A2/SLC25A6/CCNB1/CHTOP/SNX27/SLC66A2/ZDHHC23/RNF139/AP1B1/APPL1/PEX14/STXBP1/VPS16/SPDL1/HPS4/IL13RA2/VPS36/STX17/PLAA/VIPAS39/SNX16/UBXN2B/BBC3/RAP1B/AP4S1/KCNJ10/RAC2/TMEM201/BIRC5/ANKRD54/ZWINT/EML4/MLPH/APOD/MX1/RAB20/SNX27/VPS16/ATP6V1B2/TNPO3/ATP6V1H/LDLR/SEC61A2/APOD/MYO6/CFL1/MYO6/SLC17A7/DENND1C/RAB7B/RAC2/PLEKHF1/SNX2/PLD4/INSIG1/CYSLTR1/MX1/SLC22A3/ACTN4/RAB3C/SNX27/KCNB1/ACTN4/APOD/CLN5/SNX9/PLD1/ERGIC2/FES/SYN1/ATP6V0D2/RAB11A/RAB9A/KLHL20/ABCD3/TMEM201/CYSLTR1/CD74/ATP6V1H/PLEKHF1/KIF16B/SLC6A2/P2RY12/PPARG/COPA/SEC61A2/DNAJC6/VPS53/PLEKHF1/ADRA2A/CD84/DNAJC6/LEP/CITED1/PPARG/STX16"
 
 ### using `enricher`
 
@@ -550,27 +555,27 @@ GSEA(geneList.gestation.ensembl, TERM2GENE = TERM2GENE,TERM2NAME=TERM2NAME,
     results.
 
     Warning in fgseaMultilevel(pathways = pathways, stats = stats, minSize =
-    minSize, : For some of the pathways the P-values were likely overestimated. For
-    such pathways log2err is set to NA.
-
-    Warning in fgseaMultilevel(pathways = pathways, stats = stats, minSize =
     minSize, : For some pathways, in reality P-values are less than 1e-10. You can
     set the `eps` argument to zero for better estimation.
 
-    # A tibble: 11 × 11
+    # A tibble: 15 × 11
        ID        Description setSize enrichmentScore   NES   pvalue p.adjust  qvalue
        <chr>     <chr>         <int>           <dbl> <dbl>    <dbl>    <dbl>   <dbl>
-     1 GO:00041… aspartic-t…      45          -0.876 -2.30 1   e-10  2.90e-7 2.80e-7
-     2 GO:00986… anion tran…      37          -0.823 -2.09 8.30e- 8  1.20e-4 1.16e-4
-     3 GO:00167… hydrolase …      88          -0.682 -1.98 2.50e- 7  1.81e-4 1.75e-4
-     4 GO:00049… G protein-…     255          -0.557 -1.76 2.29e- 7  1.81e-4 1.75e-4
-     5 GO:19024… L-alpha-am…      27          -0.841 -2.03 3.81e- 7  2.21e-4 2.14e-4
-     6 GO:00059… carbohydra…     238          -0.535 -1.68 4.35e- 6  2.10e-3 2.03e-3
-     7 GO:00071… G protein-…     355          -0.495 -1.58 5.72e- 6  2.37e-3 2.29e-3
-     8 GO:00158… L-amino ac…      24          -0.839 -1.99 7.16e- 6  2.60e-3 2.51e-3
-     9 GO:00048… transmembr…     149          -0.556 -1.69 5.30e- 5  1.71e-2 1.65e-2
-    10 GO:00427… fibrinolys…      13           0.856  2.05 7.24e- 5  2.10e-2 2.03e-2
-    11 GO:00426… ATPase-cou…      41          -0.714 -1.85 1.62e- 4  4.26e-2 4.12e-2
+     1 GO:00041… aspartic-t…      45          -0.876 -2.31 1   e-10  2.90e-7 2.80e-7
+     2 GO:00986… anion tran…      37          -0.823 -2.11 2.16e- 7  3.13e-4 3.02e-4
+     3 GO:00049… G protein-…     255          -0.557 -1.77 3.43e- 7  3.31e-4 3.20e-4
+     4 GO:00167… hydrolase …      88          -0.682 -1.96 5.75e- 7  4.17e-4 4.02e-4
+     5 GO:19024… L-alpha-am…      27          -0.841 -2.05 1.35e- 6  7.84e-4 7.56e-4
+     6 GO:00158… L-amino ac…      24          -0.839 -2.00 3.41e- 6  1.65e-3 1.59e-3
+     7 GO:00059… carbohydra…     238          -0.535 -1.69 6.35e- 6  2.63e-3 2.54e-3
+     8 GO:00071… G protein-…     355          -0.495 -1.60 1.38e- 5  5.01e-3 4.84e-3
+     9 GO:00427… fibrinolys…      13           0.856  2.03 5.74e- 5  1.85e-2 1.78e-2
+    10 GO:00048… transmembr…     149          -0.556 -1.70 7.61e- 5  2.21e-2 2.13e-2
+    11 GO:00426… ATPase-cou…      41          -0.714 -1.85 1.11e- 4  2.94e-2 2.84e-2
+    12 GO:00512… protein po…      11           0.861  1.95 1.25e- 4  3.03e-2 2.93e-2
+    13 GO:00991… regulation…      13          -0.867 -1.81 2.04e- 4  4.56e-2 4.40e-2
+    14 GO:00040… carbonate …      13          -0.865 -1.81 2.33e- 4  4.72e-2 4.56e-2
+    15 GO:00432… intracellu…     100           0.478  1.74 2.44e- 4  4.72e-2 4.56e-2
     # ℹ 3 more variables: rank <dbl>, leading_edge <chr>, core_enrichment <chr>
 
 ### Enrichment test for KEGG
@@ -644,18 +649,45 @@ kk2 %>% as_tibble()
     # A tibble: 319 × 11
        ID       Description   setSize enrichmentScore   NES  pvalue p.adjust  qvalue
        <chr>    <chr>           <int>           <dbl> <dbl>   <dbl>    <dbl>   <dbl>
-     1 ssc04141 Protein proc…     119           0.576  2.04 7.71e-8  2.46e-5 2.19e-5
-     2 ssc03010 Ribosome           91           0.578  2.05 2.54e-6  4.06e-4 3.61e-4
-     3 ssc03050 Proteasome         35           0.617  1.81 2.43e-3  8.45e-2 7.52e-2
-     4 ssc05219 Bladder canc…      31           0.631  1.81 2.91e-3  8.45e-2 7.52e-2
-     5 ssc03040 Spliceosome        92           0.470  1.66 2.65e-3  8.45e-2 7.52e-2
-     6 ssc04657 IL-17 signal…      56           0.511  1.65 2.56e-3  8.45e-2 7.52e-2
-     7 ssc04613 Neutrophil e…      82           0.472  1.62 2.72e-3  8.45e-2 7.52e-2
-     8 ssc04611 Platelet act…      90           0.448  1.58 1.63e-3  8.45e-2 7.52e-2
-     9 ssc05171 Coronavirus …     135           0.428  1.58 8.49e-4  8.45e-2 7.52e-2
-    10 ssc05208 Chemical car…     157           0.395  1.48 2.13e-3  8.45e-2 7.52e-2
+     1 ssc04141 Protein proc…     119           0.576  2.15 2.29e-8  7.32e-6 6.57e-6
+     2 ssc03010 Ribosome           91           0.578  2.06 3.75e-6  5.99e-4 5.38e-4
+     3 ssc03040 Spliceosome        92           0.470  1.68 7.79e-4  7.23e-2 6.49e-2
+     4 ssc05171 Coronavirus …     135           0.428  1.61 9.06e-4  7.23e-2 6.49e-2
+     5 ssc05219 Bladder canc…      31           0.631  1.81 1.64e-3  7.48e-2 6.71e-2
+     6 ssc05208 Chemical car…     157           0.395  1.52 1.25e-3  7.48e-2 6.71e-2
+     7 ssc04010 MAPK signali…     189           0.371  1.47 1.48e-3  7.48e-2 6.71e-2
+     8 ssc03050 Proteasome         35           0.617  1.83 2.09e-3  8.34e-2 7.48e-2
+     9 ssc04613 Neutrophil e…      82           0.472  1.65 2.40e-3  8.50e-2 7.63e-2
+    10 ssc04657 IL-17 signal…      56           0.511  1.66 3.52e-3  1.02e-1 9.15e-2
     # ℹ 309 more rows
     # ℹ 3 more variables: rank <dbl>, leading_edge <chr>, core_enrichment <chr>
+
+### Enrichment test for `MeSH`
+
+``` r
+ah <- AnnotationHub()
+hsa <- query(ah, c("MeSHDb", "Sus Scrofa"))
+file_hsa <- hsa[[1]]
+```
+
+    loading from cache
+
+``` r
+db <- MeSHDbi::MeSHDb(file_hsa)
+
+emesh <- enrichMeSH(de_genes$ENTREZID, MeSHDb = db, database='gene2pubmed', category = 'C')
+```
+
+    loading from cache
+
+``` r
+emesh %>% as_tibble()
+```
+
+    # A tibble: 1 × 9
+      ID      Description    GeneRatio BgRatio  pvalue p.adjust  qvalue geneID Count
+      <chr>   <chr>          <chr>     <chr>     <dbl>    <dbl>   <dbl> <chr>  <int>
+    1 D015427 Reperfusion I… 4/16      39/3264 2.86e-5 0.000343 2.41e-4 39685…     4
 
 ## Vizualisation of `clusterProfiler`
 
@@ -669,7 +701,7 @@ p.dotplot <- dotplot(ego,
 print(p.dotplot)
 ```
 
-![](Gene-enrichment-analysis_files/figure-commonmark/unnamed-chunk-30-1.png)
+![](Gene-enrichment-analysis_files/figure-commonmark/unnamed-chunk-31-1.png)
 
 ### Gene-Concept Network
 
@@ -697,7 +729,7 @@ p1 <- cnetplot(y, foldChange=geneList.gestation,
 print(p1)
 ```
 
-![](Gene-enrichment-analysis_files/figure-commonmark/unnamed-chunk-31-1.png)
+![](Gene-enrichment-analysis_files/figure-commonmark/unnamed-chunk-32-1.png)
 
 ### UpSet plots
 
@@ -706,14 +738,14 @@ p.up <- upsetplot(ego)
 print(p.up)
 ```
 
-![](Gene-enrichment-analysis_files/figure-commonmark/unnamed-chunk-32-1.png)
+![](Gene-enrichment-analysis_files/figure-commonmark/unnamed-chunk-33-1.png)
 
 ``` r
 p.gsup <- upsetplot(gsego)
 print(p.gsup)
 ```
 
-![](Gene-enrichment-analysis_files/figure-commonmark/unnamed-chunk-32-2.png)
+![](Gene-enrichment-analysis_files/figure-commonmark/unnamed-chunk-33-2.png)
 
 ### Heatmaps
 
@@ -722,15 +754,15 @@ p2 <- heatplot(y, foldChange=geneList.gestation, showCategory=5)
 print(p2)
 ```
 
-![](Gene-enrichment-analysis_files/figure-commonmark/unnamed-chunk-33-1.png)
+![](Gene-enrichment-analysis_files/figure-commonmark/unnamed-chunk-34-1.png)
 
 ### Enrichment Map
 
-![](Gene-enrichment-analysis_files/figure-commonmark/unnamed-chunk-34-1.png)
+![](Gene-enrichment-analysis_files/figure-commonmark/unnamed-chunk-35-1.png)
 
 ### Tree plot
 
-![](Gene-enrichment-analysis_files/figure-commonmark/unnamed-chunk-35-1.png)
+![](Gene-enrichment-analysis_files/figure-commonmark/unnamed-chunk-36-1.png)
 
 ### KEGG: Visualise a pathway in a browser
 
@@ -763,7 +795,7 @@ p.dotplot +
   scale_color_viridis_c()
 ```
 
-![](Gene-enrichment-analysis_files/figure-commonmark/unnamed-chunk-38-1.png)
+![](Gene-enrichment-analysis_files/figure-commonmark/unnamed-chunk-39-1.png)
 
 We can also take the table directly and make our own plot:
 
@@ -780,7 +812,7 @@ y %>% as_tibble() %>% ggplot(aes(NES, fct_reorder(Description, NES), fill=qvalue
     theme_minimal() + ylab(NULL)
 ```
 
-![](Gene-enrichment-analysis_files/figure-commonmark/unnamed-chunk-39-1.png)
+![](Gene-enrichment-analysis_files/figure-commonmark/unnamed-chunk-40-1.png)
 
 ## Multiples dataset testing with `clusterProfiler`
 
@@ -806,7 +838,7 @@ formula_res <- compareCluster(ENTREZID~Clusters, data=data_clusters.conv,
 dotplot(formula_res)
 ```
 
-![](Gene-enrichment-analysis_files/figure-commonmark/unnamed-chunk-40-1.png)
+![](Gene-enrichment-analysis_files/figure-commonmark/unnamed-chunk-41-1.png)
 
 ## Some examples with `rbioapi`
 
@@ -1015,6 +1047,3 @@ rba_string_enrichment_ppi(ids = proteins_mapped$stringId,
 
     $p_value
     [1] 0.00016
-
-[^1]: From `BiocHubsShiny` vignette :
-    https://bioconductor.org/packages/release/bioc/vignettes/BiocHubsShiny/inst/doc/BiocHubsShiny.html
